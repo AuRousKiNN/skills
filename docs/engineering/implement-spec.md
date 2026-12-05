@@ -33,6 +33,8 @@ The tracker decides whether a pull request exists at all. If your tracker closes
 
 Implementers talk to the orchestrator through [context pointers](https://www.aihero.dev/ai-coding-dictionary/context-pointer) (the spec, the ticket, shared exploration notes, earlier commits) rather than pasted summaries. This keeps each subagent's prompt small and leaves room in the orchestrator's window for the graph.
 
+Each merge also records the range it added to the integration branch, so the final review can be split by ticket. A large spec produces a diff too big for one reviewer to read closely, so when the diff crosses a size threshold, the skill hands `code-review` one **shard** per ticket instead of the whole branch at once.
+
 ## Common questions
 
 **How is this different from running `/implement` on each ticket myself?**
@@ -74,6 +76,7 @@ A worktree holds only what git tracks. Tests that read gitignored fixtures, loca
 - Every ticket's trace shows `tdd` running, with a failing test before the code.
 - Merges into the integration branch are fast-forwards, not conflict resolutions.
 - The run ends on one branch with every ticket resolved, and a PR only if your tracker wanted one.
+- On a large spec, the final review reports findings per ticket instead of skimming one huge diff.
 
 ## Where it fits
 

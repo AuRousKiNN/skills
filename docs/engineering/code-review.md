@@ -45,6 +45,8 @@ This design exists to avoid a generic review skill that does not know your stand
 
 The **smell baseline** sits under the repo's standards. It is twelve code smells from chapter 3 of Fowler's _Refactoring_: Mysterious Name, Duplicated Code, Feature Envy, Data Clumps, Primitive Obsession, Repeated Switches, Shotgun Surgery, Divergent Change, Speculative Generality, Message Chains, Middle Man, Refused Bequest. Each is a labelled heuristic ("possible Feature Envy"), never a hard violation. Each states what the smell is and how to fix it, so a finding comes with a fix attached rather than only a complaint. Both axes skip anything your linter already enforces.
 
+A caller whose diff is too large for one sub-agent can hand the skill **shards**, such as one diff range per ticket. Each axis that judges hunks one at a time then gets one sub-agent per shard. One extra Spec pass reads the whole spec against the file list, to catch requirements no shard covers. Only [implement-spec](https://aihero.dev/skills-implement-spec) passes shards today; run on its own, the skill never shards.
+
 ## Common questions
 
 **It collides with Claude Code's own `/code-review`. What do I do?**

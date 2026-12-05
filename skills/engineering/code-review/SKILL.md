@@ -1,14 +1,15 @@
 ---
 name: code-review
-description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating issue/spec asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
+description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) along Standards and Spec by default, with an optional Architecture axis (against /architect) when explicitly requested. Runs active axes in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
 ---
 
-Two-axis review of the diff between `HEAD` and a fixed point the user supplies:
+Review of the diff between `HEAD` and a fixed point the user supplies, along two default axes plus one optional third axis:
 
-- **Standards**: does the code conform to this repo's documented coding standards?
-- **Spec**: does the code faithfully implement the originating issue / spec?
+- **Standards** *(default)*: does the code conform to this repo's documented coding standards?
+- **Spec** *(default)*: does the code faithfully implement the originating issue / spec?
+- **Architecture** *(optional)*: does the system shape hold up against the `architect` skill, or are workarounds stacking on the wrong design? Enable only when the caller or user explicitly requests it (e.g., `/implement-spec`).
 
-Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings. Start every sub-agent with a fresh context window.
+All active axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings. Start every sub-agent with a fresh context window. If the caller explicitly requests a single axis (e.g., Architecture-only checkpoint), run only that sub-agent.
 
 The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
 
@@ -20,7 +21,7 @@ Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main
 
 Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.
 
-Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
+Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside parallel sub-agents.
 
 ### 2. Identify the spec source
 
@@ -55,9 +56,9 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 - **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
 - **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
 
-### 4. Spawn both sub-agents in parallel
+### 4. Spawn the sub-agents in parallel
 
-Issue both sub-agent calls together, in the foreground, and aggregate the reports they return.
+Issue all sub-agent calls together, in the foreground, and aggregate the reports they return.
 
 **Standards sub-agent prompt** should include:
 
@@ -73,17 +74,32 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
+**Architecture sub-agent prompt** *(only when the Architecture axis is enabled)* should include:
+
+- The full diff command and commit list.
+- Any relevant ADRs / architecture docs in the repo, plus the spec (if available, for boundary context).
+- The brief: "Call the Skill tool with `architect` (and read any principles it references that apply), then review the system shape of this change against it — NOT local code smells (another reviewer handles those). Judge only structural issues introduced or amplified by this diff, not pre-existing legacy debt. Inspect both the diff and commit history for repeated workarounds stacking on the wrong shape. End with a verdict: `Clean`, `Patchable`, or `Redesign needed` (if `Redesign needed`, state what is broken in the current shape rather than proposing local patches or a new design). Under 400 words."
+
+**When the caller passes shards.** A caller whose diff is too large for one sub-agent (e.g. `/implement-spec`) may pass **shards**: each a label (such as a ticket reference) plus its own diff range, together covering the whole diff. Never shard on your own; without shards from the caller, run this step as written above. With shards:
+
+- **Standards**: one sub-agent per shard, with the same prompt but that shard's diff range in place of the full diff.
+- **Spec**: one sub-agent per shard, with that shard's diff range and its ticket (or the part of the spec it covers) in place of the full diff and spec. Add one **global Spec** sub-agent given the full spec, the commit list, and `git diff --stat <fixed-point>...HEAD` only, with the brief: "Report (a) requirements in the spec that no commit or changed file appears to address, and (b) behaviour that two shards each implement half of, or both implement. Quote the spec line for each finding. Under 400 words."
+- **Architecture**: never sharded, since system shape only shows across the whole change. Run its one sub-agent with `--stat` and the commit list in place of the full diff, and tell it to read hunks on demand.
+
 ### 5. Aggregate
 
-Present the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
+Present the active reports under `## Standards`, `## Spec`, and (when run) `## Architecture` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the axes are deliberately separate (see _Why separate axes_).
 
-End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
+When sharded, group each axis's findings under `### <shard label>` sub-headings, with the global Spec report under `### Whole spec`. Drop exact duplicates only.
 
-## Why two axes
+End with a one-line summary: total findings per active axis, the worst issue _within each axis_ (if any), and the Architecture verdict (`Clean` / `Patchable` / `Redesign needed`) if run. Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
-A change can pass one axis and fail the other:
+## Why separate axes
+
+A change can pass one axis and fail another:
 
 - Code that follows every standard but implements the wrong thing → **Standards pass, Spec fail.**
 - Code that does exactly what the issue asked but breaks the project's conventions → **Spec pass, Standards fail.**
+- Code that meets the spec and looks locally clean, but only by stacking workarounds on a broken shape → **Standards pass, Spec pass, Architecture fail.**
 
 Reporting them separately stops one axis from masking the other.

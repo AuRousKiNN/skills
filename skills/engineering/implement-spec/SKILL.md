@@ -31,11 +31,13 @@ Communication to and from subagents should be sparse. Communicate primarily thro
    - calls the Skill tool with `tdd` to build the ticket;
    - merges the integration branch tip into its own branch before reporting done
 
-5. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**.
+5. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**. Have it report the integration branch tip before and after the merge, and record that `<before>..<after>` range against the ticket: it is the ticket's net contribution, conflict resolution included, whether or not the merge was a fast-forward.
 
-6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency.
+6. If this changes the **frontier** of available tickets, kick off more **implementer subagents** to work on the new tickets. This allows for maximum concurrency. For larger specs (e.g., > 5 tickets), after the first 1–2 foundational tracer-bullet tickets merge into the integration branch, run an **Architecture-only** `code-review` checkpoint before fanning out the rest of the frontier; if it reports `Redesign needed`, pause new dispatches and run the redesign flow in step 7 first.
 
-7. Once all tickets are complete, call the Skill tool with `code-review` on the integration branch. Fix all issues raised by the code review in a single fresh **implementer subagent**, calling the Skill tool with `principle-fix-root-causes` when fixing issues or failures.
+7. Once all tickets are complete, call the Skill tool with `code-review` (with the **Architecture** axis enabled) on the integration branch. If the diff is too large for one reviewer to read (as a rough guide, over 1500 changed lines or 40 files by `git diff --shortstat` against the branch the integration branch was cut from), also pass **shards**: one per ticket, each the ticket reference plus its recorded range from step 5.
+   - If the **Architecture** axis reports `Redesign needed`: stop patching. Run `architect` (with `principle-redesign-from-first-principles`) against the integration branch and the review findings to pick a new shape. If the redesign changes the spec's external contract, confirm with the user first. Execute the redesign in fresh **implementer subagent**(s) (split into sequential units if too large for one context window), removing accumulated workarounds before fixing any remaining Standards/Spec findings.
+   - Otherwise (`Clean` or `Patchable`), fix all issues raised by the code review in a single fresh **implementer subagent**, calling the Skill tool with `principle-fix-root-causes` when fixing issues or failures.
 
 8. If a draft PR exists, mark it ready for review. Otherwise, resolve each ticket the way the issue tracker closes work, and report the integration branch.
 
