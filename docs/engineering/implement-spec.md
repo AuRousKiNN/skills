@@ -33,7 +33,7 @@ The tracker decides whether a pull request exists at all. If your tracker closes
 
 Implementers talk to the orchestrator through [context pointers](https://www.aihero.dev/ai-coding-dictionary/context-pointer) (the spec, the ticket, shared exploration notes, earlier commits) rather than pasted summaries. This keeps each subagent's prompt small and leaves room in the orchestrator's window for the graph.
 
-Each merge also records the range it added to the integration branch, so the final review can be split by ticket. A large spec produces a diff too big for one reviewer to read closely, so when the diff crosses a size threshold, the skill hands `code-review` one **shard** per ticket instead of the whole branch at once.
+Each merge also records the range it added to the integration branch, so the final review can be split by ticket. A large spec produces a diff too big for one reviewer to read closely, so when the diff crosses a size threshold, the skill hands `code-review` one **shard** per ticket instead of the whole branch at once. When the review is sharded, the fix pass scales the same way, dispatching at least one parallel implementer per affected ticket instead of funneling every finding into one session.
 
 ## Common questions
 
@@ -47,7 +47,7 @@ No, not any more. One user who liked the in-progress version had exactly this co
 
 **Its review and fix loop ran for hours, or kept "fixing" tickets that hadn't been built yet.**
 
-Both happen when `code-review` runs anywhere other than the one point the skill gives it. It compares the code against the whole spec, so it only makes sense once every ticket has landed. If it runs mid-run, every unbuilt ticket reads as a failure. The agent then builds that ticket, and that triggers another review. At the end, the skill runs `code-review` once and sends every finding to one fix subagent, but it doesn't yet say when to stop after that fix. One user reported a five-ticket feature where "the review and fix loop took roughly four hours". If you see a second broad review start, tell it to run focused checks for the fixed findings and stop. Expect that first review to find real problems. The run's output is a draft that the review completes, not something to ship on its own.
+Both happen when `code-review` runs anywhere other than the one point the skill gives it. It compares the code against the whole spec, so it only makes sense once every ticket has landed. If it runs mid-run, every unbuilt ticket reads as a failure. The agent then builds that ticket, and that triggers another review. At the end, the skill runs `code-review` once and sends the findings to a fix pass (one subagent, or parallel per-ticket subagents when the review was sharded), but it doesn't yet say when to stop after that fix. One user reported a five-ticket feature where "the review and fix loop took roughly four hours". If you see a second broad review start, tell it to run focused checks for the fixed findings and stop. Expect that first review to find real problems. The run's output is a draft that the review completes, not something to ship on its own.
 
 **Does it drive tdd like implement does?**
 
@@ -76,7 +76,7 @@ A worktree holds only what git tracks. Tests that read gitignored fixtures, loca
 - Every ticket's trace shows `tdd` running, with a failing test before the code.
 - Merges into the integration branch are fast-forwards, not conflict resolutions.
 - The run ends on one branch with every ticket resolved, and a PR only if your tracker wanted one.
-- On a large spec, the final review reports findings per ticket instead of skimming one huge diff.
+- On a large spec, the final review reports findings per ticket instead of skimming one huge diff, and fixes for affected tickets run in parallel rather than through a single subagent.
 
 ## Where it fits
 
