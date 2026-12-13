@@ -78,7 +78,7 @@ If the spec is missing, skip the Spec sub-agent and note this in the final repor
 
 - The full diff command and commit list.
 - Any relevant ADRs / architecture docs in the repo, plus the spec (if available, for boundary context).
-- The brief: "Call the Skill tool with `architect` (and read any principles it references that apply), then review the system shape of this change against it — NOT local code smells (another reviewer handles those). Judge only structural issues introduced or amplified by this diff, not pre-existing legacy debt. Inspect both the diff and commit history for repeated workarounds stacking on the wrong shape. End with a verdict: `Clean`, `Patchable`, or `Redesign needed` (if `Redesign needed`, state what is broken in the current shape rather than proposing local patches or a new design). Under 400 words."
+- The brief: "Read the `architect` skill at `~/.agents/skills/architect/SKILL.md` (and any principles it references that apply), then review the system shape of this change against it — NOT local code smells (another reviewer handles those). Judge only structural issues introduced or amplified by this diff, not pre-existing legacy debt. Inspect both the diff and commit history for repeated workarounds stacking on the wrong shape. End with a verdict: `Clean`, `Patchable`, or `Redesign needed`. If `Redesign needed`, state what is broken in the current shape (rather than proposing local patches or a new design) and explicitly require stopping and escalating to the user before any further patching or redesign. Under 400 words."
 
 **When the caller passes shards.** A caller whose diff is too large for one sub-agent (e.g. `/implement-spec`) may pass **shards** at whatever granularity it chose: each a label, a diff scope (one or more ranges or path filters), and the ticket(s) or spec section it covers, together covering the whole diff. Never shard on your own; without shards from the caller, run this step as written above. With shards:
 
@@ -92,7 +92,7 @@ Present the active reports under `## Standards`, `## Spec`, and (when run) `## A
 
 When sharded, group each axis's findings under `### <shard label>` sub-headings, with the global Spec report under `### Whole spec`. Drop exact duplicates only.
 
-End with a one-line summary: total findings per active axis, the worst issue _within each axis_ (if any), and the Architecture verdict (`Clean` / `Patchable` / `Redesign needed`) if run. Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
+End with a one-line summary: total findings per active axis, the worst issue _within each axis_ (if any), and the Architecture verdict (`Clean` / `Patchable` / `Redesign needed`) if run — when `Redesign needed`, stop immediately, report what is broken in the current shape, and wait for the user to intervene (do not patch or start a redesign unilaterally). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
 ## Why separate axes
 
